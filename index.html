@@ -3215,7 +3215,7 @@ function toast(msg) { const t = document.getElementById("toast"); t.textContent 
 const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const PAPERS = {
   1: { name: "Paper 1", sub: "Algebra, functions and calculus", color: "var(--a1)", pdf: "analysis/paper1-analysis.pdf",
-       strands: ["Algebra I", "Algebra II", "Algebra III", "Complex Numbers", "Sequences & Series", "Financial Maths", "Functions", "Differential Calculus", "Integration", "Trigonometry I", "Proofs"],
+       strands: ["Algebra I", "Algebra II", "Algebra III", "Trigonometry I", "Complex Numbers", "Sequences & Series", "Financial Maths", "Functions", "Differential Calculus", "Integration", "Proofs"],
        soon: "" },
   2: { name: "Paper 2", sub: "Geometry, trigonometry and statistics", color: "var(--tr)", pdf: "analysis/paper2-analysis.pdf",
        strands: ["Co-ordinate Geometry of a Line", "Co-ordinate Geometry of a Circle", "Trigonometry I", "Inferential Statistics"],
