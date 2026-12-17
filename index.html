@@ -3495,8 +3495,9 @@ function home() {
       <button class="minicard" type="button" data-go="game"><b>Name That Question</b><span class="muted">The revision game. Filter by paper and topic.</span></button>
       <button class="minicard" type="button" data-go="library"><b>Problem library</b><span class="muted">Every problem with full solutions, split by paper.</span></button>
       <button class="minicard" type="button" data-go="practice"><b>Practice list</b><span class="muted">The questions you have starred, saved on this device.</span></button>
-      <button class="minicard" type="button" data-go="teacher"><b>Teachers</b><span class="muted">Assign a deck, print a worksheet, flag problems.</span></button>
-    </section>`;
+      <button class="minicard" type="button" data-go="teacher"><b>Teachers</b><span class="muted">Sign in to assign a deck, print a worksheet, flag problems.</span></button>
+    </section>
+    <p class="muted" style="font-size:13px;margin:0">This site records anonymous usage (no names, accounts or personal details) to help improve it.</p>`;
   view().querySelectorAll("[data-paper]").forEach((b) => b.onclick = () => go("paper" + b.dataset.paper));
   view().querySelectorAll("[data-go]").forEach((b) => b.onclick = () => go(b.dataset.go));
 }
@@ -3531,22 +3532,23 @@ function notes(n) {
 
 
 // ================= TEACHERS =================
-function teacher() {
+function teacherTools(me) {
   const sel = new Set(); let mode = "choice", go1 = true, perTopic = 4, heads = true, sols = true;
   const base = () => location.href.split("#")[0];
-  const pick = () => {
-    let out = ""; [1, 2].forEach((n) => { out += `<h4>Paper ${n}</h4>`; paperStrands(n).forEach((s) => { TYPES.filter((t) => t.ch === s.id && !isShaded(t.id, n)).forEach((t) => {
-      if (n === 2 && s.id === "Trigonometry I") { /* all open in paper 2 */ }
-      out += `<label><input type="checkbox" data-id="${t.id}"> <span>${t.name} <span class="muted">(${s.id})</span></span></label>`; }); }); });
-    return out;
-  };
+  const pick = () => [1, 2].map((n) => `<h3 style="margin:14px 0 4px;font-size:18px">Paper ${n}</h3>` + paperStrands(n).map((s) => {
+    const ts = TYPES.filter((t) => t.ch === s.id && !isShaded(t.id, n));
+    return `<details class="nstrand" style="--sc:${s.color}"><summary>${s.id} <small class="muted" data-cnt="${n}|${s.id}"></small></summary>
+      <div class="row" style="margin:0 0 6px"><button class="btn" type="button" data-sall="${n}|${s.id}" style="padding:4px 10px;font-size:14px">Select all ${ts.length}</button></div>
+      <div class="tpick">${groupsOf(ts).map((g) => (g.name ? `<h4>${g.name}</h4>` : "") + g.ts.map((t) => `<label><input type="checkbox" data-id="${t.id}"> <span>${t.name}</span></label>`).join("")).join("")}</div></details>`;
+  }).join("")).join("");
   const flags = getFlags(); const fl = Object.keys(flags).filter((id) => PROB[id]);
   view().innerHTML = `
     <section><div class="muted" style="font-size:14px"><a href="#home" style="color:var(--muted)">Home</a> › Teachers</div><h1>Teacher tools</h1>
-      <p class="muted" style="max-width:68ch">Pick topics once, then assign them to a class as a link, or print them as a worksheet. Nothing is stored on a server; the link carries the topic list.</p></section>
+      <p class="muted" style="max-width:68ch">Pick topics once, then assign them to a class as a link, or print them as a worksheet. The link carries the topic list. Review notes stay on this device.</p>
+      <div class="row"><span class="muted">Signed in as <b>${me.email}</b> (${me.role === "admin" ? "Admin" : "Teacher"})</span><button class="btn" type="button" id="tsignout" style="padding:5px 12px;font-size:14px">Sign out</button></div></section>
     <section class="tpanel"><h2>1. Choose topics</h2>
       <div class="row"><button class="btn" type="button" id="tp1">All Paper 1</button><button class="btn" type="button" id="tp2">All Paper 2</button><button class="btn" type="button" id="tpc">Clear</button><span id="tcount" class="muted"></span></div>
-      <div class="tpick">${pick()}</div></section>
+      <div>${pick()}</div></section>
     <section class="tpanel"><h2>2. Assign a deck</h2>
       <p class="muted" style="margin:0">Students who open the link get exactly this deck in Name That Question.</p>
       <div class="row"><label>Mode <select id="tmode">${MODES.map((m) => `<option value="${m.id}">${m.name}</option>`).join("")}</select></label>
@@ -3564,6 +3566,7 @@ function teacher() {
       ${fl.length ? fl.map((id) => `<div class="flagnote"><b>${TYPE[PROB[id].t].name}</b>, problem ${PROBLEMS.filter((p) => p.t === PROB[id].t).findIndex((p) => p.id === id) + 1}: ${flags[id]}</div>`).join("") + `<div class="row"><button class="btn" type="button" id="tfcopy">Copy notes as text</button><button class="btn" type="button" id="tfclear">Clear all flags</button></div>` : `<span class="muted">No problems flagged yet.</span>`}</section>`;
   const upd = () => {
     document.getElementById("tcount").textContent = plural(sel.size, "topic") + " chosen";
+    view().querySelectorAll("[data-cnt]").forEach((el) => { const [n, sid] = el.dataset.cnt.split("|"); const ts = TYPES.filter((t) => t.ch === sid && !isShaded(t.id, +n)); const k = ts.filter((t) => sel.has(t.id)).length; el.textContent = k ? `${k} of ${ts.length} chosen` : ""; });
     const ids = [...sel].join(","); const m = document.getElementById("tmode").value, g = document.getElementById("tgo").checked;
     const link = base() + "#game?t=" + ids + "&m=" + m + (g ? "&go=1" : "");
     document.getElementById("tlink").value = ids ? link : "Choose topics above first";
@@ -3571,6 +3574,7 @@ function teacher() {
   };
   view().querySelectorAll("[data-id]").forEach((c) => c.onchange = () => { c.checked ? sel.add(c.dataset.id) : sel.delete(c.dataset.id); view().querySelectorAll(`[data-id="${c.dataset.id}"]`).forEach((x) => x.checked = c.checked); upd(); });
   const setPaper = (n, on) => { paperTypes(n).forEach((t) => { on ? sel.add(t.id) : sel.delete(t.id); }); view().querySelectorAll("[data-id]").forEach((c) => c.checked = sel.has(c.dataset.id)); upd(); };
+  view().querySelectorAll("[data-sall]").forEach((b) => b.onclick = () => { const [n, sid] = b.dataset.sall.split("|"); const ids = TYPES.filter((t) => t.ch === sid && !isShaded(t.id, +n)).map((t) => t.id); const all = ids.every((id) => sel.has(id)); ids.forEach((id) => all ? sel.delete(id) : sel.add(id)); view().querySelectorAll("[data-id]").forEach((c) => c.checked = sel.has(c.dataset.id)); upd(); });
   document.getElementById("tp1").onclick = () => setPaper(1, true); document.getElementById("tp2").onclick = () => setPaper(2, true);
   document.getElementById("tpc").onclick = () => { sel.clear(); view().querySelectorAll("[data-id]").forEach((c) => c.checked = false); upd(); };
   document.getElementById("tmode").onchange = upd; document.getElementById("tgo").onchange = upd;
@@ -3578,7 +3582,9 @@ function teacher() {
   document.getElementById("tprint").onclick = () => { if (!sel.size) { alert("Choose at least one topic first."); return; } const n = Math.max(1, Math.min(20, +document.getElementById("tn").value || 4)); window.open(base() + "#print?t=" + [...sel].join(",") + "&n=" + n + "&h=" + (document.getElementById("th").checked ? 1 : 0) + "&s=" + (document.getElementById("ts").checked ? 1 : 0), "_blank"); };
   document.getElementById("tflagmode").onchange = (e) => { S.teacher = e.target.checked; try { localStorage.setItem("ntq-teacher", S.teacher ? "1" : "0"); } catch (x) {} };
   const fc = document.getElementById("tfcopy"); if (fc) { fc.onclick = () => { const txt = fl.map((id) => `${TYPE[PROB[id].t].name}, problem ${PROBLEMS.filter((p) => p.t === PROB[id].t).findIndex((p) => p.id === id) + 1}: ${flags[id]}`).join("\n"); try { navigator.clipboard.writeText(txt); } catch (e) {} fc.textContent = "Copied"; }; document.getElementById("tfclear").onclick = () => { if (confirm("Clear all flags?")) { setFlags({}); teacher(); } }; }
+  document.getElementById("tsignout").onclick = () => { setTok(null); teacher(); };
   upd();
+  if (me.role === "admin") adminPanel();
 }
 function printSheet() {
   const q = hq().q; const ids = (q.get("t") || "").split(",").filter((id) => TYPE[id]); const n = +q.get("n") || 4, heads = q.get("h") !== "0", sols = q.get("s") !== "0";
@@ -3589,6 +3595,94 @@ function printSheet() {
   view().innerHTML = `<div class="printbar row"><button class="btn primary" type="button" id="pdo">Print / save as PDF</button><button class="btn" type="button" id="pback">Back to teacher tools</button></div>
     <div class="sheet"><h1 style="margin:6px 0">Leaving Cert HL Maths worksheet</h1><div>Name: ______________________ &nbsp; Date: ____________</div>${qs}${sols ? `<div class="pb"><h1>Solutions</h1>${ans}</div>` : ""}</div>`;
   document.getElementById("pdo").onclick = () => window.print(); document.getElementById("pback").onclick = () => go("teacher");
+}
+
+
+// ================= ACCOUNTS (teacher sign-in, admin, anonymous stats) =================
+const API = "https://ntq-api.vercel.app/api/";
+const getTok = () => { try { return localStorage.getItem("ntq-token"); } catch (e) { return null; } };
+const setTok = (t) => { try { t ? localStorage.setItem("ntq-token", t) : localStorage.removeItem("ntq-token"); } catch (e) {} };
+async function api(op, opt = {}) {
+  try {
+    const h = {}; if (opt.body) h["Content-Type"] = "application/json"; const t = getTok(); if (t) h.Authorization = "Bearer " + t;
+    const r = await fetch(API + op, { method: opt.method || "GET", headers: h, body: opt.body ? JSON.stringify(opt.body) : undefined });
+    let data = {}; try { data = await r.json(); } catch (e) {}
+    return { ok: r.ok, status: r.status, data };
+  } catch (e) { return { ok: false, status: 0, data: { error: "Could not reach the server. Check your connection and try again." } }; }
+}
+const trackOn = location.protocol === "https:" && !/^(localhost|127\.)/.test(location.hostname);
+function aid() { try { let a = localStorage.getItem("ntq-aid"); if (!a) { a = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2)).toLowerCase().replace(/[^a-z0-9-]/g, ""); localStorage.setItem("ntq-aid", a); } return a; } catch (e) { return "anon-" + Math.random().toString(16).slice(2, 12); } }
+function track(ev) { if (!trackOn) return; try { fetch(API + "track", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: aid(), ...ev }), keepalive: true }).catch(() => {}); } catch (e) {} }
+if (trackOn) { track({ type: "ping" }); setInterval(() => { if (document.visibilityState === "visible") track({ type: "ping" }); }, 60000); }
+
+function teacher() {
+  if (!getTok()) return teacherLogin();
+  view().innerHTML = `<section><h1>Teacher tools</h1><p class="muted">Checking your sign-in…</p></section>`;
+  api("me").then((r) => {
+    if (r.ok) teacherTools(r.data);
+    else if (r.status === 0) view().innerHTML = `<section><h1>Teacher tools</h1><p>${r.data.error}</p><button class="btn primary" type="button" id="retry">Try again</button></section>`, document.getElementById("retry").onclick = teacher;
+    else { setTok(null); teacherLogin("Your session has ended. Please sign in again."); }
+  });
+}
+function teacherLogin(msg) {
+  view().innerHTML = `<section><div class="muted" style="font-size:14px"><a href="#home" style="color:var(--muted)">Home</a> › Teachers</div><h1>Teacher sign-in</h1>
+    <p class="muted" style="max-width:62ch">Teacher tools are for approved teachers. Enter your email and we will send you a 6-digit code. If you need access, ask the site admin to approve your address.</p></section>
+    <section class="tpanel" style="max-width:520px">
+      ${msg ? `<div class="flagnote">${msg}</div>` : ""}
+      <div id="lstep1"><label>Email<br><input id="lemail" type="email" autocomplete="email" class="linkbox" style="font-family:inherit;font-size:16px" placeholder="you@school.ie"></label>
+        <div class="row" style="margin-top:8px"><button class="btn primary" type="button" id="lsend">Email me a code</button></div></div>
+      <div id="lstep2" hidden><p class="muted" style="margin:0">If that address is approved, a code is on its way. It lasts 10 minutes.</p>
+        <label>6-digit code<br><input id="lcode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" class="linkbox" style="font-family:inherit;font-size:20px;letter-spacing:4px;max-width:200px"></label>
+        <div class="row" style="margin-top:8px"><button class="btn primary" type="button" id="lverify">Sign in</button><button class="btn" type="button" id="lback">Use a different email</button></div></div>
+      <div id="lerr" class="muted" style="color:var(--bad)"></div></section>`;
+  const err = (t) => document.getElementById("lerr").textContent = t || "";
+  document.getElementById("lsend").onclick = async () => {
+    const email = document.getElementById("lemail").value.trim(); err(""); const b = document.getElementById("lsend"); b.disabled = true; b.textContent = "Sending…";
+    const r = await api("login", { method: "POST", body: { email } }); b.disabled = false; b.textContent = "Email me a code";
+    if (!r.ok) return err(r.data.error || "Something went wrong.");
+    document.getElementById("lstep1").hidden = true; document.getElementById("lstep2").hidden = false; document.getElementById("lcode").focus();
+  };
+  document.getElementById("lverify").onclick = async () => {
+    const email = document.getElementById("lemail").value.trim(), code = document.getElementById("lcode").value.trim(); err("");
+    const r = await api("verify", { method: "POST", body: { email, code } });
+    if (!r.ok) return err(r.data.error || "That code did not work.");
+    setTok(r.data.token); teacher();
+  };
+  document.getElementById("lback").onclick = () => { document.getElementById("lstep1").hidden = false; document.getElementById("lstep2").hidden = true; err(""); };
+  document.getElementById("lemail").onkeydown = (e) => { if (e.key === "Enter") document.getElementById("lsend").click(); };
+  document.getElementById("lcode").onkeydown = (e) => { if (e.key === "Enter") document.getElementById("lverify").click(); };
+}
+function adminPanel() {
+  const host = document.createElement("section"); host.className = "tpanel"; host.innerHTML = `<h2>Admin</h2><p class="muted" style="margin:0">Loading…</p>`;
+  view().children[0].after(host);
+  const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const draw = (st, tl) => {
+    const sum = (a, n) => a.slice(-n).reduce((x, d) => x + d.visitors, 0);
+    const acc = st.answers ? Math.round(100 * st.correct / st.answers) : null;
+    const mx = Math.max(1, ...st.daily.map((d) => d.visitors));
+    const bars = st.daily.map((d) => `<div title="${d.day}: ${d.visitors} visitors, ${d.rounds} rounds" style="flex:1;background:var(--accent);opacity:.8;height:${Math.max(2, Math.round(60 * d.visitors / mx))}px;border-radius:2px 2px 0 0"></div>`).join("");
+    const tn = (id) => (TYPE[id] ? TYPE[id].name : id);
+    const rows = Object.entries(st.topics);
+    const most = rows.sort((a, b) => b[1].n - a[1].n).slice(0, 8).map(([id, v]) => `<li>${esc(tn(id))} <span class="muted">(${v.n} answers)</span></li>`).join("") || "<li class='muted'>No data yet</li>";
+    const hard = Object.entries(st.topics).filter(([, v]) => v.n >= 5).sort((a, b) => a[1].ok / a[1].n - b[1].ok / b[1].n).slice(0, 8).map(([id, v]) => `<li>${esc(tn(id))} <span class="muted">(${Math.round(100 * v.ok / v.n)}% right, ${v.n} answers)</span></li>`).join("") || "<li class='muted'>Needs at least 5 answers per topic</li>";
+    host.innerHTML = `<h2>Admin</h2>
+      <h3 style="margin:4px 0">Usage (anonymous, last 30 days)</h3>
+      <div class="pstats" style="display:flex;gap:8px;flex-wrap:wrap">${[["Active now", st.activeNow], ["Visitors today", st.daily[st.daily.length - 1].visitors], ["Visitors, 7 days", sum(st.daily, 7)], ["Visitors, 30 days", sum(st.daily, 30)], ["Rounds played", st.rounds], ["Answers", st.answers], ["Correct", acc === null ? "–" : acc + "%"]].map(([k, v]) => `<span style="font-weight:700;background:color-mix(in srgb,var(--accent) 10%,var(--card));border-radius:999px;padding:5px 14px;font-size:14px">${k}: ${v}</span>`).join("")}</div>
+      <div style="display:flex;align-items:flex-end;gap:2px;height:64px;margin:10px 0 2px">${bars}</div><div class="muted" style="font-size:12px">Visitors per day. A visitor is one browser, not a named student. "Active now" means seen in the last 5 minutes.</div>
+      <div class="tpick" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px"><div><h4 style="margin:6px 0">Most played topics</h4><ol style="margin:0;padding-left:20px;font-size:15px">${most}</ol></div><div><h4 style="margin:6px 0">Hardest topics</h4><ol style="margin:0;padding-left:20px;font-size:15px">${hard}</ol></div></div>
+      <div class="muted" style="font-size:14px">Paper pages opened: Paper 1 ${st.papers[1] || 0}, Paper 2 ${st.papers[2] || 0}</div>
+      <h3 style="margin:14px 0 4px">Approved teachers</h3>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div>${esc(tl.admin)} <span class="muted">(admin)</span></div>
+        ${tl.list.map((t) => `<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding-top:6px"><span>${esc(t.email)}</span><button class="btn" type="button" data-rm="${esc(t.email)}" style="padding:4px 10px;font-size:14px">Remove</button></div>`).join("") || '<span class="muted">No other teachers approved yet.</span>'}</div>
+      <div class="row" style="margin-top:6px"><input id="addem" type="email" class="linkbox" style="font-family:inherit;font-size:15px;max-width:320px" placeholder="teacher@school.ie"><button class="btn primary" type="button" id="addbtn">Approve teacher</button></div>
+      <div id="aerr" class="muted" style="color:var(--bad)"></div>`;
+    host.querySelectorAll("[data-rm]").forEach((b) => b.onclick = async () => { if (!confirm("Remove " + b.dataset.rm + "?")) return; const r = await api("teachers", { method: "DELETE", body: { email: b.dataset.rm } }); if (r.ok) load(); else document.getElementById("aerr").textContent = r.data.error || "Failed"; });
+    const add = async () => { const e = document.getElementById("addem").value.trim(); const r = await api("teachers", { method: "POST", body: { email: e } }); if (r.ok) load(); else document.getElementById("aerr").textContent = r.data.error || "Failed"; };
+    document.getElementById("addbtn").onclick = add; document.getElementById("addem").onkeydown = (e) => { if (e.key === "Enter") add(); };
+  };
+  const load = async () => { const [a, b] = await Promise.all([api("stats"), api("teachers")]); if (a.ok && b.ok) draw(a.data, b.data); else host.innerHTML = `<h2>Admin</h2><p>${(a.data && a.data.error) || (b.data && b.data.error) || "Could not load admin data."}</p>`; };
+  load();
 }
 
 // ================= PLAY =================
@@ -3609,7 +3703,7 @@ function drawCards() {
   return shuffle(cards);
 }
 function startRound() {
-  S.cards = drawCards(); S.i = 0; S.results = []; S.answered = null;
+  S.cards = drawCards(); S.i = 0; S.results = []; S.answered = null; track({ type: "round", mode: S.mode });
   go("play");
 }
 function options(p) {
@@ -3674,7 +3768,7 @@ function wireFeedback() {
 function pick(id) {
   if (S.answered) return;
   const p = PROB[S.cards[S.i]]; const ok = accepted(p).includes(id);
-  S.answered = { id, ok }; S.results.push({ id: p.id, ok, picked: id });
+  S.answered = { id, ok }; S.results.push({ id: p.id, ok, picked: id }); track({ type: "answer", topic: p.t, ok: !!ok });
   view().querySelectorAll("[data-pick]").forEach((b) => { b.disabled = true; if (accepted(p).includes(b.dataset.pick)) b.classList.add("right"); else if (b.dataset.pick === id) b.classList.add("wrong"); });
   document.getElementById("fb").innerHTML = feedbackBlock(p, ok, id);
   wireFeedback();
@@ -3690,7 +3784,7 @@ function revealCold() {
       <div class="row"><button class="btn" type="button" id="gotit" style="border-color:var(--good);color:var(--good)">✓ I got it</button><button class="btn" type="button" id="missed" style="border-color:var(--bad);color:var(--bad)">✗ I missed it</button></div>
     </div>`;
   const mark = (ok) => {
-    S.results.push({ id: p.id, ok, picked: null }); S.answered = { ok };
+    S.results.push({ id: p.id, ok, picked: null }); S.answered = { ok }; track({ type: "answer", topic: p.t, ok: !!ok });
     document.getElementById("fb").innerHTML = feedbackBlock(p, ok, null).replace(ok ? "Correct" : "Not quite", ok ? "Nice — you named it" : "Marked as missed");
     wireFeedback();
   };
@@ -3813,7 +3907,7 @@ function route() {
   let tabOf = { home: "home", game: "game", play: "game", results: "game", library: "library", practice: "practice" }[h] || "home";
   if (m) tabOf = "paper" + m[1];
   ["home", "paper1", "paper2", "library", "game", "practice"].forEach((k) => { const b = document.getElementById("nav-" + k); if (k === tabOf) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
-  if (m) { const n = +m[1]; S.paper = n; (m[2] === "analysis" ? analysis : m[2] === "notes" ? notes : library)(n); window.scrollTo(0, 0); return; }
+  if (m) { const n = +m[1]; S.paper = n; if (!m[2]) track({ type: "paper", paper: n }); (m[2] === "analysis" ? analysis : m[2] === "notes" ? notes : library)(n); window.scrollTo(0, 0); return; }
   if (h === "library") { library(); window.scrollTo(0, 0); return; }
   ({ home, game, play, results, practice, teacher, print: printSheet }[h] || home)();
   window.scrollTo(0, 0);
