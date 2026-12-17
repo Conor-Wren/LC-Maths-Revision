@@ -293,6 +293,39 @@ h1::after { content: ""; display: block; width: 84px; height: 4px; margin-top: 1
 .sig { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; line-height: 1.05; margin: 0 4px; }
 .sig .sg-t, .sig .sg-b { font-size: .62em; font-family: var(--math); white-space: nowrap; }
 .sig .sg-s { font-size: 1.55em; line-height: .95; }
+
+/* ---- papers & hubs ---- */
+.papers { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+.papercard { text-align: left; border: 2px solid var(--line); border-top: 7px solid var(--pc); background: var(--card); border-radius: 18px; padding: 22px 24px; display: flex; flex-direction: column; gap: 10px; }
+.papercard:hover { border-color: var(--ink); border-top-color: var(--pc); }
+.papercard h2 { font-family: var(--display); font-size: 34px; margin: 0; }
+.papercard .pstats { display: flex; gap: 8px; flex-wrap: wrap; }
+.papercard .pstats span { font-size: 14px; font-weight: 700; background: color-mix(in srgb, var(--pc) 12%, var(--card)); border-radius: 999px; padding: 4px 12px; }
+.papercard ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 15px; columns: 2; }
+.papercard .go { font-weight: 800; margin-top: 4px; }
+.minicards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.minicard { text-align: left; border: 2px solid var(--line); background: var(--card); border-radius: 14px; padding: 14px 18px; display: flex; flex-direction: column; gap: 4px; }
+.minicard:hover { border-color: var(--ink); }
+.minicard b { font-family: var(--display); font-size: 20px; }
+.subtabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 6px; }
+.subtab { border: 2px solid var(--line); background: var(--card); border-radius: 999px; padding: 9px 20px; font-weight: 700; font-size: 16px; }
+.subtab[aria-current="page"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.hubhead { display: flex; flex-direction: column; gap: 4px; }
+.hubhead h1 { margin: 0; }
+.topic.shaded { opacity: 0.55; cursor: not-allowed; background: repeating-linear-gradient(135deg, var(--card), var(--card) 8px, color-mix(in srgb, var(--muted) 12%, var(--card)) 8px, color-mix(in srgb, var(--muted) 12%, var(--card)) 16px); }
+.topic.shaded:hover { border-color: var(--line); }
+.topic.shaded .tc { font-style: italic; }
+a.btn { text-decoration: none; color: var(--ink); display: inline-block; }
+.hubhead a { color: var(--muted); }
+.pdfwrap { border: 2px solid var(--line); border-radius: 14px; overflow: hidden; background: #fff; }
+.pdfwrap iframe { width: 100%; height: 80vh; border: 0; display: block; }
+.nstrand { background: var(--card); border: 1px solid var(--line); border-top: 5px solid var(--sc); border-radius: 14px; padding: 4px 16px; margin-bottom: 12px; }
+.nstrand > summary { cursor: pointer; font-family: var(--display); font-size: 22px; font-weight: 700; padding: 12px 0; }
+.nstrand h4 { margin: 14px 0 6px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.ntopic { border-top: 1px solid var(--line); padding: 12px 0; display: flex; flex-direction: column; gap: 6px; }
+.ntopic h3 { margin: 0; font-size: 18px; }
+.ntopic p { margin: 0; font-size: 15px; }
+.ntopic.shaded { opacity: .6; }
 </style>
 </head>
 <body>
@@ -302,6 +335,8 @@ h1::after { content: ""; display: block; width: 84px; height: 4px; margin-top: 1
     <div class="brand"><span class="dot" aria-hidden="true"></span>Name That Question<small>LC Maths revision</small></div>
     <nav class="nav" aria-label="Sections">
       <button class="btn" id="nav-home" type="button">Home</button>
+      <button class="btn" id="nav-paper1" type="button">Paper 1</button>
+      <button class="btn" id="nav-paper2" type="button">Paper 2</button>
       <button class="btn" id="nav-library" type="button">Problem library</button>
       <button class="btn" id="nav-practice" type="button">Practice list (<span id="pcount">0</span>)</button>
     </nav>
@@ -3178,8 +3213,22 @@ let toastT;
 function toast(msg) { const t = document.getElementById("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 1600); }
 
 const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const deckTypes = () => TYPES.filter((t) => S.sel.has(t.id));
-const deckProblems = () => PROBLEMS.filter((p) => S.sel.has(p.t));
+const PAPERS = {
+  1: { name: "Paper 1", sub: "Algebra, functions and calculus", color: "var(--a1)", pdf: "analysis/paper1-analysis.pdf",
+       strands: ["Algebra I", "Algebra II", "Algebra III", "Complex Numbers", "Sequences & Series", "Financial Maths", "Functions", "Differential Calculus", "Integration", "Trigonometry I", "Proofs"],
+       soon: "" },
+  2: { name: "Paper 2", sub: "Geometry, trigonometry and statistics", color: "var(--tr)", pdf: "analysis/paper2-analysis.pdf",
+       strands: ["Co-ordinate Geometry of a Line", "Co-ordinate Geometry of a Circle", "Trigonometry I", "Inferential Statistics"],
+       soon: "Still being added: descriptive statistics, probability and counting, geometry theorems and constructions, and Trigonometry II." },
+};
+// Trigonometry I topics that are about shapes: Paper 2 only (Paper 1 only asks trig functions)
+const P1_SHADED = new Set(["rad", "right", "proof", "rules", "threeD"]);
+const isShaded = (id, n) => n === 1 && P1_SHADED.has(id);
+const paperStrands = (n) => PAPERS[n].strands.map((id) => STRANDS.find((s) => s.id === id)).filter((s) => s && TYPES.some((t) => t.ch === s.id));
+const paperTypes = (n) => TYPES.filter((t) => PAPERS[n].strands.includes(t.ch) && !isShaded(t.id, n));
+const inPaper = (t) => !S.paper || (PAPERS[S.paper].strands.includes(t.ch) && !isShaded(t.id, S.paper));
+const deckTypes = () => TYPES.filter((t) => S.sel.has(t.id) && inPaper(t));
+const deckProblems = () => PROBLEMS.filter((p) => S.sel.has(p.t) && inPaper(TYPE[p.t]));
 const accepted = (p) => [p.t, ...(p.also || [])];
 
 // ================= drawing toolkit (diagrams) =================
@@ -3342,20 +3391,22 @@ function go(hash) { if (location.hash !== "#" + hash) location.hash = hash; else
 const groupsOf = (ts) => { const gs = []; ts.forEach((t) => { const n = t.grp || ""; let g = gs.find((x) => x.name === n); if (!g) { g = { name: n, ts: [] }; gs.push(g); } g.ts.push(t); }); return gs; };
 const countOf = (id) => PROBLEMS.filter((p) => p.t === id).length;
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
-function home() {
-  const strands = STRANDS.filter((s) => TYPES.some((t) => t.ch === s.id));
+function deckBuilder(n) {
+  S.paper = n;
+  const strands = paperStrands(n);
   const block = (s) => {
     const ts = TYPES.filter((t) => t.ch === s.id);
     return `<div class="strand" style="--sc:${s.color}">
       <div class="strandhead"><button class="strandtoggle" type="button" data-open="${s.id}" aria-expanded="${S.open.has(s.id)}"><span class="chev" aria-hidden="true">▸</span><h3>${s.id}</h3><small data-count="${s.id}"></small></button><button class="btn strandall" type="button" data-strand="${s.id}" aria-pressed="false"></button></div>
-      <div class="topicwrap" ${S.open.has(s.id) ? "" : "hidden"}>${groupsOf(ts).map((g) => `${g.name ? `<h4 class="grp">${g.name}</h4>` : ""}<div class="topics">${g.ts.map((t) => `<button class="topic" type="button" data-t="${t.id}" aria-pressed="false">
+      <div class="topicwrap" ${S.open.has(s.id) ? "" : "hidden"}>${groupsOf(ts).map((g) => `${g.name ? `<h4 class="grp">${g.name}</h4>` : ""}<div class="topics">${g.ts.map((t) => isShaded(t.id, n) ? `<button class="topic shaded" type="button" disabled><span class="box" aria-hidden="true"></span><span class="tn"><span>${t.name}</span><span class="tc">Paper 2 only: shape-based trigonometry</span></span></button>` : `<button class="topic" type="button" data-t="${t.id}" aria-pressed="false">
         <span class="box" aria-hidden="true">✓</span><span class="tn"><span>${t.name}</span><span class="tc">${plural(countOf(t.id), "problem")}</span></span></button>`).join("")}</div>`).join("")}</div>
     </div>`;
   };
   const modes = MODES.map((m) => `<button class="mode" type="button" data-mode="${m.id}" aria-pressed="false"><strong>${m.name}</strong><span class="muted" style="font-size:15px">${m.desc}</span><span class="muted" style="font-size:13px" data-modenote="${m.id}"></span></button>`).join("");
   view().innerHTML = `
+    ${hubHead(n, "practice")}
     <section>
-      <h1>Read the question. Name the topic. Know your first move.</h1>
+      <h2 style="margin:0">Read the question. Name the topic. Know your first move.</h2>
       <p class="lead" style="font-size:18px;max-width:62ch;margin-top:10px">Each round shows a real exam-style problem. Build a deck from the topics you are revising, then either pick the topic from four options or go in cold. Star any question to add it to the practice list, where the full solution is waiting.</p>
     </section>
     <section class="step"><h2><span class="num">1</span>Build your deck</h2>
@@ -3366,10 +3417,10 @@ function home() {
     <div class="startbar"><div class="sum"><b id="sumline"></b><span class="muted" id="sumnote" style="font-size:14px"></span></div><button class="btn primary big" id="start" type="button">Start</button></div>`;
 
   const sync = () => {
-    const nT = S.sel.size, nP = deckProblems().length;
+    const nT = deckTypes().length, nP = deckProblems().length;
     view().querySelectorAll("[data-t]").forEach((b) => b.setAttribute("aria-pressed", S.sel.has(b.dataset.t)));
     view().querySelectorAll("[data-strand]").forEach((b) => {
-      const ts = TYPES.filter((t) => t.ch === b.dataset.strand); const on = ts.filter((t) => S.sel.has(t.id)).length;
+      const ts = TYPES.filter((t) => t.ch === b.dataset.strand && !isShaded(t.id, n)); const on = ts.filter((t) => S.sel.has(t.id)).length;
       b.setAttribute("aria-pressed", on === 0 ? "false" : on === ts.length ? "true" : "mixed");
       view().querySelector(`[data-count="${b.dataset.strand}"]`).textContent = `${on} of ${ts.length} selected`;
       b.textContent = on === ts.length ? `✓ All ${ts.length} selected` : on === 0 ? `Select all ${ts.length}` : `${on} of ${ts.length} · select all`;
@@ -3386,16 +3437,66 @@ function home() {
   };
   const toggle = (ids, on) => { ids.forEach((id) => on ? S.sel.add(id) : S.sel.delete(id)); saveSel(); sync(); };
   view().querySelectorAll("[data-t]").forEach((b) => b.onclick = () => toggle([b.dataset.t], !S.sel.has(b.dataset.t)));
-  view().querySelectorAll("[data-strand]").forEach((b) => b.onclick = () => { const ids = TYPES.filter((t) => t.ch === b.dataset.strand).map((t) => t.id); toggle(ids, !ids.every((id) => S.sel.has(id))); });
+  view().querySelectorAll("[data-strand]").forEach((b) => b.onclick = () => { const ids = TYPES.filter((t) => t.ch === b.dataset.strand && !isShaded(t.id, n)).map((t) => t.id); toggle(ids, !ids.every((id) => S.sel.has(id))); });
   view().querySelectorAll("[data-open]").forEach((b) => b.onclick = () => {
     const id = b.dataset.open; const open = !S.open.has(id); open ? S.open.add(id) : S.open.delete(id);
     b.setAttribute("aria-expanded", open); b.closest(".strand").querySelector(".topicwrap").hidden = !open;
   });
-  document.getElementById("selall").onclick = () => toggle(TYPES.map((t) => t.id), true);
-  document.getElementById("clearall").onclick = () => toggle(TYPES.map((t) => t.id), false);
+  document.getElementById("selall").onclick = () => toggle(paperTypes(n).map((t) => t.id), true);
+  document.getElementById("clearall").onclick = () => toggle(paperTypes(n).map((t) => t.id), false);
   view().querySelectorAll("[data-mode]").forEach((b) => b.onclick = () => { S.mode = b.dataset.mode; sync(); });
   document.getElementById("start").onclick = startRound;
   sync();
+}
+
+
+// ================= HOME (choose a paper) =================
+const paperCount = (n) => ({ t: paperTypes(n).length, p: PROBLEMS.filter((p) => inPaperN(TYPE[p.t], n)).length });
+const inPaperN = (t, n) => PAPERS[n].strands.includes(t.ch) && !isShaded(t.id, n);
+function home() {
+  S.paper = null;
+  const card = (n) => { const P = PAPERS[n], c = paperCount(n);
+    return `<button class="papercard" type="button" data-paper="${n}" style="--pc:${P.color}"><h2>${P.name}</h2><div class="muted">${P.sub}</div>
+      <div class="pstats"><span>${plural(c.t, "topic")}</span><span>${plural(c.p, "problem")}</span></div>
+      <ul>${paperStrands(n).map((s) => `<li>${s.id}</li>`).join("")}</ul><div class="go">Open ${P.name} →</div></button>`; };
+  view().innerHTML = `
+    <section><h1>LC Higher Level Maths: study hub</h1>
+      <p class="lead" style="font-size:18px;max-width:64ch;margin-top:10px">Choose a paper. Each paper has topic practice (name the topic, know your first move), the exam paper analysis, and topic notes.</p></section>
+    <section class="papers">${card(1)}${card(2)}</section>
+    <section class="minicards">
+      <button class="minicard" type="button" data-go="library"><b>Problem library</b><span class="muted">Every problem, by paper strand and topic, with full solutions.</span></button>
+      <button class="minicard" type="button" data-go="practice"><b>Practice list</b><span class="muted">The questions you have starred, saved on this device.</span></button>
+    </section>`;
+  view().querySelectorAll("[data-paper]").forEach((b) => b.onclick = () => go("paper" + b.dataset.paper));
+  view().querySelectorAll("[data-go]").forEach((b) => b.onclick = () => go(b.dataset.go));
+}
+function hubHead(n, tab) {
+  const P = PAPERS[n];
+  const t = (id, label) => `<button class="subtab" type="button" data-sub="${id}" ${id === tab ? 'aria-current="page"' : ""}>${label}</button>`;
+  setTimeout(() => view().querySelectorAll("[data-sub]").forEach((b) => b.onclick = () => go("paper" + n + (b.dataset.sub === "practice" ? "" : "/" + b.dataset.sub))), 0);
+  return `<div class="hubhead"><div class="muted" style="font-size:14px"><a href="#home">Home</a> › ${P.name}</div><h1>${P.name}: ${P.sub}</h1>
+    <div class="subtabs" role="tablist" aria-label="${P.name} sections">${t("practice", "Practice")}${t("analysis", "Exam analysis")}${t("notes", "Notes")}</div>
+    ${tab === "practice" && P.soon ? `<p class="muted" style="font-size:15px;margin:0">${P.soon}</p>` : ""}</div>`;
+}
+function analysis(n) {
+  S.paper = n; const P = PAPERS[n];
+  view().innerHTML = `${hubHead(n, "analysis")}
+    <section><p class="muted" style="max-width:70ch">The ${P.name} exam paper analysis shows which topics came up in which year and question. Use it to see how often a topic is examined before deciding where to spend revision time.${n === 2 ? " This booklet is still a work in progress." : ""}</p>
+      <div class="row" style="margin:8px 0"><a class="btn" href="${P.pdf}" target="_blank" rel="noopener">Open in a new tab</a><a class="btn" href="${P.pdf}" download>Download the PDF</a></div>
+      <div class="pdfwrap"><iframe src="${P.pdf}" title="${P.name} exam paper analysis"></iframe></div></section>`;
+}
+function notes(n) {
+  S.paper = n; const P = PAPERS[n];
+  const strandHTML = (s) => {
+    const ts = TYPES.filter((t) => t.ch === s.id);
+    return `<details class="nstrand" style="--sc:${s.color}"><summary>${s.id}</summary>${groupsOf(ts).map((g) => `${g.name ? `<h4>${g.name}</h4>` : ""}${g.ts.map((t) => isShaded(t.id, n)
+      ? `<div class="ntopic shaded"><h3>${t.name}</h3><p class="muted">Paper 2 only: shape-based trigonometry.</p></div>`
+      : `<div class="ntopic"><h3>${t.name}</h3><p><b>The giveaway:</b> ${t.clue}</p><p><b>First move:</b> ${t.first}</p><div class="row"><button class="btn" type="button" data-prac="${t.id}">Practise this topic (${plural(countOf(t.id), "problem")})</button></div></div>`).join("")}`).join("")}</details>`;
+  };
+  view().innerHTML = `${hubHead(n, "notes")}
+    <section><p class="muted" style="max-width:70ch">A quick guide to every ${P.name} topic: how to spot it in a question and what to do first. Fuller written notes are being added topic by topic.</p>
+      ${paperStrands(n).map(strandHTML).join("")}</section>`;
+  view().querySelectorAll("[data-prac]").forEach((b) => b.onclick = () => { S.sel = new Set([b.dataset.prac]); saveSel(); go("paper" + n); });
 }
 
 // ================= PLAY =================
@@ -3427,7 +3528,7 @@ function options(p) {
   return shuffle([p.t, ...conf.slice(0, 3), ...others, ...pad].slice(0, 4));
 }
 function play() {
-  if (!S.cards.length) return go("home");
+  if (!S.cards.length) return go(S.paper ? "paper" + S.paper : "home");
   const p = PROB[S.cards[S.i]]; const mode = MODES.find((m) => m.id === S.mode);
   const right = S.results.filter((r) => r.ok).length;
   let body = "";
@@ -3512,7 +3613,7 @@ function next() {
 
 // ================= RESULTS =================
 function results() {
-  if (!S.results.length) return go("home");
+  if (!S.results.length) return go(S.paper ? "paper" + S.paper : "home");
   const right = S.results.filter((r) => r.ok).length; const n = S.results.length;
   const missed = S.results.filter((r) => !r.ok);
   const other = MODES.find((m) => m.id !== S.mode);
@@ -3529,7 +3630,7 @@ function results() {
     <section class="list">${S.results.map((r) => itemHTML(PROB[r.id], r)).join("")}</section>`;
   document.getElementById("replay").onclick = startRound;
   const om = document.getElementById("othermode"); if (om) om.onclick = () => { S.mode = other.id; startRound(); };
-  document.getElementById("retopics").onclick = () => go("home");
+  document.getElementById("retopics").onclick = () => go(S.paper ? "paper" + S.paper : "home");
   const sm = document.getElementById("starmissed");
   if (sm) sm.onclick = () => { missed.forEach((r) => { if (!isStarred(r.id)) S.practice.push(r.id); }); save(); toast(`${missed.length} added to the practice list`); results(); };
   wireItems();
@@ -3608,12 +3709,17 @@ function practice() {
 // ================= routing & keys =================
 function route() {
   const h = location.hash.replace("#", "") || "home";
-  const tabOf = { home: "home", play: "home", results: "home", library: "library", practice: "practice" }[h] || "home";
-  ["home", "library", "practice"].forEach((k) => { const b = document.getElementById("nav-" + k); if (k === tabOf) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+  const m = h.match(/^paper([12])(?:\/(analysis|notes))?$/);
+  let tabOf = { home: "home", play: S.paper ? "paper" + S.paper : "home", results: S.paper ? "paper" + S.paper : "home", library: "library", practice: "practice" }[h] || "home";
+  if (m) tabOf = "paper" + m[1];
+  ["home", "paper1", "paper2", "library", "practice"].forEach((k) => { const b = document.getElementById("nav-" + k); if (k === tabOf) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+  if (m) { const n = +m[1]; (m[2] === "analysis" ? analysis : m[2] === "notes" ? notes : deckBuilder)(n); window.scrollTo(0, 0); return; }
   ({ home, play, results, library, practice }[h] || home)();
 }
 window.addEventListener("hashchange", route);
 document.getElementById("nav-home").onclick = () => go("home");
+document.getElementById("nav-paper1").onclick = () => go("paper1");
+document.getElementById("nav-paper2").onclick = () => go("paper2");
 document.getElementById("nav-library").onclick = () => go("library");
 document.getElementById("nav-practice").onclick = () => go("practice");
 document.addEventListener("keydown", (e) => {
