@@ -315,6 +315,18 @@ h1::after { content: ""; display: block; width: 84px; height: 4px; margin-top: 1
 .topic.shaded { opacity: 0.55; cursor: not-allowed; background: repeating-linear-gradient(135deg, var(--card), var(--card) 8px, color-mix(in srgb, var(--muted) 12%, var(--card)) 8px, color-mix(in srgb, var(--muted) 12%, var(--card)) 16px); }
 .topic.shaded:hover { border-color: var(--line); }
 .topic.shaded .tc { font-style: italic; }
+@media print { header.top, .printbar, nav { display: none !important; } .sheet { font-size: 14px; } .sheet .pb { break-before: page; } }
+.chiprow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.papchip { border: 2px solid var(--line); background: var(--card); border-radius: 999px; padding: 7px 16px; font-weight: 700; font-size: 15px; }
+.papchip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.tpanel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.tpanel h2 { margin: 0; font-size: 22px; }
+.tpick { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 4px 14px; }
+.tpick label { font-size: 15px; display: flex; gap: 6px; align-items: flex-start; }
+.tpick h4 { grid-column: 1 / -1; margin: 10px 0 0; font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.linkbox { width: 100%; font-family: var(--mono, monospace); font-size: 13px; padding: 8px; border: 1.5px solid var(--line); border-radius: 8px; background: var(--paper); }
+.flagnote { border-left: 4px solid var(--bad); padding: 6px 10px; background: color-mix(in srgb, var(--bad) 7%, var(--card)); border-radius: 6px; font-size: 14px; }
+.sheetq { break-inside: avoid; margin: 14px 0; display: flex; gap: 10px; } .sheetq > b { flex: none; }
 a.btn { text-decoration: none; color: var(--ink); display: inline-block; }
 .hubhead a { color: var(--muted); }
 .pdfwrap { border: 2px solid var(--line); border-radius: 14px; overflow: hidden; background: #fff; }
@@ -338,6 +350,7 @@ a.btn { text-decoration: none; color: var(--ink); display: inline-block; }
       <button class="btn" id="nav-paper1" type="button">Paper 1</button>
       <button class="btn" id="nav-paper2" type="button">Paper 2</button>
       <button class="btn" id="nav-library" type="button">Problem library</button>
+      <button class="btn" id="nav-game" type="button">Name That Question</button>
       <button class="btn" id="nav-practice" type="button">Practice list (<span id="pcount">0</span>)</button>
     </nav>
   </header>
@@ -3194,7 +3207,7 @@ const PER_ROUND = 8;
 
 const S = {
   sel: loadSel(), mode: "choice", cards: [], i: 0, results: [], answered: null, used: new Set(),
-  open: new Set(), practice: load(), libStrand: null, libTopic: "all",
+  open: new Set(), practice: load(), libStrand: null, libTopic: "all", libPaper: 1, teacher: (() => { try { return localStorage.getItem("ntq-teacher") === "1"; } catch (e) { return false; } })(),
 };
 
 function load() { try { return JSON.parse(localStorage.getItem("ntq-practice") || "[]"); } catch (e) { return []; } }
@@ -3224,8 +3237,8 @@ const PAPERS = {
 // Trigonometry I topics that are about shapes: Paper 2 only (Paper 1 only asks trig functions)
 const P1_SHADED = new Set(["rad", "right", "proof", "rules", "threeD"]);
 const isShaded = (id, n) => n === 1 && P1_SHADED.has(id);
-const paperStrands = (n) => PAPERS[n].strands.map((id) => STRANDS.find((s) => s.id === id)).filter((s) => s && TYPES.some((t) => t.ch === s.id));
-const paperTypes = (n) => TYPES.filter((t) => PAPERS[n].strands.includes(t.ch) && !isShaded(t.id, n));
+const paperStrands = (n) => (n ? PAPERS[n].strands : [...PAPERS[1].strands, ...PAPERS[2].strands.filter((x) => !PAPERS[1].strands.includes(x))]).map((id) => STRANDS.find((s) => s.id === id)).filter((s) => s && TYPES.some((t) => t.ch === s.id));
+const paperTypes = (n) => TYPES.filter((t) => (!n || PAPERS[n].strands.includes(t.ch)) && !isShaded(t.id, n));
 const inPaper = (t) => !S.paper || (PAPERS[S.paper].strands.includes(t.ch) && !isShaded(t.id, S.paper));
 const deckTypes = () => TYPES.filter((t) => S.sel.has(t.id) && inPaper(t));
 const deckProblems = () => PROBLEMS.filter((p) => S.sel.has(p.t) && inPaper(TYPE[p.t]));
@@ -3391,6 +3404,21 @@ function go(hash) { if (location.hash !== "#" + hash) location.hash = hash; else
 const groupsOf = (ts) => { const gs = []; ts.forEach((t) => { const n = t.grp || ""; let g = gs.find((x) => x.name === n); if (!g) { g = { name: n, ts: [] }; gs.push(g); } g.ts.push(t); }); return gs; };
 const countOf = (id) => PROBLEMS.filter((p) => p.t === id).length;
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+function gameHead() {
+  const chip = (v, label) => `<button class="papchip" type="button" data-gp="${v}" aria-pressed="${(S.paper || 0) === v}">${label}</button>`;
+  setTimeout(() => view().querySelectorAll("[data-gp]").forEach((b) => b.onclick = () => { S.paper = +b.dataset.gp || null; game(); }), 0);
+  return `<div class="hubhead"><h1>Name That Question</h1><div class="chiprow"><b>Paper:</b>${chip(0, "Both papers")}${chip(1, "Paper 1")}${chip(2, "Paper 2")}</div>${S.paper === 1 ? '<p class="muted" style="margin:0;font-size:15px">Shape-based trigonometry (radians, sine and cosine rules, 3D) is Paper 2 only.</p>' : ""}</div>`;
+}
+function game() {
+  const q = hq().q;
+  if (q.get("t")) {
+    S.paper = null; S.sel = new Set(q.get("t").split(",").filter((id) => TYPE[id])); saveSel();
+    if (MODES.some((m) => m.id === q.get("m"))) S.mode = q.get("m");
+    if (q.get("go") === "1" && deckTypes().length) { startRound(); return; }
+    history.replaceState(null, "", "#game");
+  }
+  deckBuilder(S.paper || null);
+}
 function deckBuilder(n) {
   S.paper = n;
   const strands = paperStrands(n);
@@ -3404,7 +3432,7 @@ function deckBuilder(n) {
   };
   const modes = MODES.map((m) => `<button class="mode" type="button" data-mode="${m.id}" aria-pressed="false"><strong>${m.name}</strong><span class="muted" style="font-size:15px">${m.desc}</span><span class="muted" style="font-size:13px" data-modenote="${m.id}"></span></button>`).join("");
   view().innerHTML = `
-    ${hubHead(n, "practice")}
+    ${gameHead()}
     <section>
       <h2 style="margin:0">Read the question. Name the topic. Know your first move.</h2>
       <p class="lead" style="font-size:18px;max-width:62ch;margin-top:10px">Each round shows a real exam-style problem. Build a deck from the topics you are revising, then either pick the topic from four options or go in cold. Star any question to add it to the practice list, where the full solution is waiting.</p>
@@ -3464,8 +3492,10 @@ function home() {
       <p class="lead" style="font-size:18px;max-width:64ch;margin-top:10px">Choose a paper. Each paper has topic practice (name the topic, know your first move), the exam paper analysis, and topic notes.</p></section>
     <section class="papers">${card(1)}${card(2)}</section>
     <section class="minicards">
-      <button class="minicard" type="button" data-go="library"><b>Problem library</b><span class="muted">Every problem, by paper strand and topic, with full solutions.</span></button>
+      <button class="minicard" type="button" data-go="game"><b>Name That Question</b><span class="muted">The revision game. Filter by paper and topic.</span></button>
+      <button class="minicard" type="button" data-go="library"><b>Problem library</b><span class="muted">Every problem with full solutions, split by paper.</span></button>
       <button class="minicard" type="button" data-go="practice"><b>Practice list</b><span class="muted">The questions you have starred, saved on this device.</span></button>
+      <button class="minicard" type="button" data-go="teacher"><b>Teachers</b><span class="muted">Assign a deck, print a worksheet, flag problems.</span></button>
     </section>`;
   view().querySelectorAll("[data-paper]").forEach((b) => b.onclick = () => go("paper" + b.dataset.paper));
   view().querySelectorAll("[data-go]").forEach((b) => b.onclick = () => go(b.dataset.go));
@@ -3473,10 +3503,10 @@ function home() {
 function hubHead(n, tab) {
   const P = PAPERS[n];
   const t = (id, label) => `<button class="subtab" type="button" data-sub="${id}" ${id === tab ? 'aria-current="page"' : ""}>${label}</button>`;
-  setTimeout(() => view().querySelectorAll("[data-sub]").forEach((b) => b.onclick = () => go("paper" + n + (b.dataset.sub === "practice" ? "" : "/" + b.dataset.sub))), 0);
+  setTimeout(() => { view().querySelectorAll("[data-sub]").forEach((b) => b.onclick = () => go("paper" + n + (b.dataset.sub === "problems" ? "" : "/" + b.dataset.sub))); const hp = document.getElementById("hubplay"); if (hp) hp.onclick = () => { S.paper = n; go("game"); }; }, 0);
   return `<div class="hubhead"><div class="muted" style="font-size:14px"><a href="#home">Home</a> › ${P.name}</div><h1>${P.name}: ${P.sub}</h1>
-    <div class="subtabs" role="tablist" aria-label="${P.name} sections">${t("practice", "Practice")}${t("analysis", "Exam analysis")}${t("notes", "Notes")}</div>
-    ${tab === "practice" && P.soon ? `<p class="muted" style="font-size:15px;margin:0">${P.soon}</p>` : ""}</div>`;
+    <div class="subtabs" role="tablist" aria-label="${P.name} sections">${t("problems", "Problems")}${t("analysis", "Exam analysis")}${t("notes", "Notes")}<button class="subtab" type="button" id="hubplay" style="border-color:var(--accent)">▶ Play Name That Question</button></div>
+    ${tab === "problems" && P.soon ? `<p class="muted" style="font-size:15px;margin:0">${P.soon}</p>` : ""}</div>`;
 }
 function analysis(n) {
   S.paper = n; const P = PAPERS[n];
@@ -3496,7 +3526,69 @@ function notes(n) {
   view().innerHTML = `${hubHead(n, "notes")}
     <section><p class="muted" style="max-width:70ch">A quick guide to every ${P.name} topic: how to spot it in a question and what to do first. Fuller written notes are being added topic by topic.</p>
       ${paperStrands(n).map(strandHTML).join("")}</section>`;
-  view().querySelectorAll("[data-prac]").forEach((b) => b.onclick = () => { S.sel = new Set([b.dataset.prac]); saveSel(); go("paper" + n); });
+  view().querySelectorAll("[data-prac]").forEach((b) => b.onclick = () => { S.sel = new Set([b.dataset.prac]); saveSel(); S.paper = n; go("game"); });
+}
+
+
+// ================= TEACHERS =================
+function teacher() {
+  const sel = new Set(); let mode = "choice", go1 = true, perTopic = 4, heads = true, sols = true;
+  const base = () => location.href.split("#")[0];
+  const pick = () => {
+    let out = ""; [1, 2].forEach((n) => { out += `<h4>Paper ${n}</h4>`; paperStrands(n).forEach((s) => { TYPES.filter((t) => t.ch === s.id && !isShaded(t.id, n)).forEach((t) => {
+      if (n === 2 && s.id === "Trigonometry I") { /* all open in paper 2 */ }
+      out += `<label><input type="checkbox" data-id="${t.id}"> <span>${t.name} <span class="muted">(${s.id})</span></span></label>`; }); }); });
+    return out;
+  };
+  const flags = getFlags(); const fl = Object.keys(flags).filter((id) => PROB[id]);
+  view().innerHTML = `
+    <section><div class="muted" style="font-size:14px"><a href="#home" style="color:var(--muted)">Home</a> › Teachers</div><h1>Teacher tools</h1>
+      <p class="muted" style="max-width:68ch">Pick topics once, then assign them to a class as a link, or print them as a worksheet. Nothing is stored on a server; the link carries the topic list.</p></section>
+    <section class="tpanel"><h2>1. Choose topics</h2>
+      <div class="row"><button class="btn" type="button" id="tp1">All Paper 1</button><button class="btn" type="button" id="tp2">All Paper 2</button><button class="btn" type="button" id="tpc">Clear</button><span id="tcount" class="muted"></span></div>
+      <div class="tpick">${pick()}</div></section>
+    <section class="tpanel"><h2>2. Assign a deck</h2>
+      <p class="muted" style="margin:0">Students who open the link get exactly this deck in Name That Question.</p>
+      <div class="row"><label>Mode <select id="tmode">${MODES.map((m) => `<option value="${m.id}">${m.name}</option>`).join("")}</select></label>
+        <label><input type="checkbox" id="tgo" checked> Start straight away</label></div>
+      <input class="linkbox" id="tlink" readonly value="">
+      <div class="row"><button class="btn primary" type="button" id="tcopy">Copy link</button><a class="btn" id="ttest" href="#game" target="_blank" rel="noopener">Test the link</a></div></section>
+    <section class="tpanel"><h2>3. Printable worksheet</h2>
+      <p class="muted" style="margin:0">Evenly spread problems from each chosen topic, with an optional solutions page. Use your browser's print or save as PDF.</p>
+      <div class="row"><label>Problems per topic <input type="number" id="tn" min="1" max="20" value="4" style="width:64px"></label>
+        <label><input type="checkbox" id="th" checked> Topic headings</label><label><input type="checkbox" id="ts" checked> Solutions page</label></div>
+      <div class="row"><button class="btn primary" type="button" id="tprint">Open printable sheet</button></div></section>
+    <section class="tpanel"><h2>4. Review notes</h2>
+      <label><input type="checkbox" id="tflagmode" ${S.teacher ? "checked" : ""}> Show a Flag button on every problem (in the Problem library)</label>
+      <p class="muted" style="margin:0">Flag a problem with a note, such as "check part (ii)" or "too easy". Notes stay on this device.</p>
+      ${fl.length ? fl.map((id) => `<div class="flagnote"><b>${TYPE[PROB[id].t].name}</b>, problem ${PROBLEMS.filter((p) => p.t === PROB[id].t).findIndex((p) => p.id === id) + 1}: ${flags[id]}</div>`).join("") + `<div class="row"><button class="btn" type="button" id="tfcopy">Copy notes as text</button><button class="btn" type="button" id="tfclear">Clear all flags</button></div>` : `<span class="muted">No problems flagged yet.</span>`}</section>`;
+  const upd = () => {
+    document.getElementById("tcount").textContent = plural(sel.size, "topic") + " chosen";
+    const ids = [...sel].join(","); const m = document.getElementById("tmode").value, g = document.getElementById("tgo").checked;
+    const link = base() + "#game?t=" + ids + "&m=" + m + (g ? "&go=1" : "");
+    document.getElementById("tlink").value = ids ? link : "Choose topics above first";
+    document.getElementById("ttest").href = ids ? link : "#game";
+  };
+  view().querySelectorAll("[data-id]").forEach((c) => c.onchange = () => { c.checked ? sel.add(c.dataset.id) : sel.delete(c.dataset.id); view().querySelectorAll(`[data-id="${c.dataset.id}"]`).forEach((x) => x.checked = c.checked); upd(); });
+  const setPaper = (n, on) => { paperTypes(n).forEach((t) => { on ? sel.add(t.id) : sel.delete(t.id); }); view().querySelectorAll("[data-id]").forEach((c) => c.checked = sel.has(c.dataset.id)); upd(); };
+  document.getElementById("tp1").onclick = () => setPaper(1, true); document.getElementById("tp2").onclick = () => setPaper(2, true);
+  document.getElementById("tpc").onclick = () => { sel.clear(); view().querySelectorAll("[data-id]").forEach((c) => c.checked = false); upd(); };
+  document.getElementById("tmode").onchange = upd; document.getElementById("tgo").onchange = upd;
+  document.getElementById("tcopy").onclick = () => { const i = document.getElementById("tlink"); i.select(); try { navigator.clipboard.writeText(i.value); } catch (e) { document.execCommand("copy"); } document.getElementById("tcopy").textContent = "Copied"; setTimeout(() => document.getElementById("tcopy").textContent = "Copy link", 1500); };
+  document.getElementById("tprint").onclick = () => { if (!sel.size) { alert("Choose at least one topic first."); return; } const n = Math.max(1, Math.min(20, +document.getElementById("tn").value || 4)); window.open(base() + "#print?t=" + [...sel].join(",") + "&n=" + n + "&h=" + (document.getElementById("th").checked ? 1 : 0) + "&s=" + (document.getElementById("ts").checked ? 1 : 0), "_blank"); };
+  document.getElementById("tflagmode").onchange = (e) => { S.teacher = e.target.checked; try { localStorage.setItem("ntq-teacher", S.teacher ? "1" : "0"); } catch (x) {} };
+  const fc = document.getElementById("tfcopy"); if (fc) { fc.onclick = () => { const txt = fl.map((id) => `${TYPE[PROB[id].t].name}, problem ${PROBLEMS.filter((p) => p.t === PROB[id].t).findIndex((p) => p.id === id) + 1}: ${flags[id]}`).join("\n"); try { navigator.clipboard.writeText(txt); } catch (e) {} fc.textContent = "Copied"; }; document.getElementById("tfclear").onclick = () => { if (confirm("Clear all flags?")) { setFlags({}); teacher(); } }; }
+  upd();
+}
+function printSheet() {
+  const q = hq().q; const ids = (q.get("t") || "").split(",").filter((id) => TYPE[id]); const n = +q.get("n") || 4, heads = q.get("h") !== "0", sols = q.get("s") !== "0";
+  const picked = []; ids.forEach((id) => { const ps = PROBLEMS.filter((p) => p.t === id); const k = Math.min(n, ps.length); for (let i = 0; i < k; i++) picked.push(ps[Math.floor(i * ps.length / k)]); });
+  let num = 0, last = null;
+  const qs = picked.map((p) => { num++; const h = heads && p.t !== last ? `<h2 style="margin:18px 0 4px;font-size:18px">${TYPE[p.t].name}</h2>` : ""; last = p.t; return `${h}<div class="sheetq"><b>${num}.</b><div>${qBody(p)}</div></div>`; }).join("");
+  let k2 = 0; const ans = picked.map((p) => { k2++; return `<div class="sheetq"><b>${k2}.</b><div><div class="muted" style="font-size:13px">${TYPE[p.t].name}</div>${solHTML(p)}</div></div>`; }).join("");
+  view().innerHTML = `<div class="printbar row"><button class="btn primary" type="button" id="pdo">Print / save as PDF</button><button class="btn" type="button" id="pback">Back to teacher tools</button></div>
+    <div class="sheet"><h1 style="margin:6px 0">Leaving Cert HL Maths worksheet</h1><div>Name: ______________________ &nbsp; Date: ____________</div>${qs}${sols ? `<div class="pb"><h1>Solutions</h1>${ans}</div>` : ""}</div>`;
+  document.getElementById("pdo").onclick = () => window.print(); document.getElementById("pback").onclick = () => go("teacher");
 }
 
 // ================= PLAY =================
@@ -3528,7 +3620,7 @@ function options(p) {
   return shuffle([p.t, ...conf.slice(0, 3), ...others, ...pad].slice(0, 4));
 }
 function play() {
-  if (!S.cards.length) return go(S.paper ? "paper" + S.paper : "home");
+  if (!S.cards.length) return go("game");
   const p = PROB[S.cards[S.i]]; const mode = MODES.find((m) => m.id === S.mode);
   const right = S.results.filter((r) => r.ok).length;
   let body = "";
@@ -3613,7 +3705,7 @@ function next() {
 
 // ================= RESULTS =================
 function results() {
-  if (!S.results.length) return go(S.paper ? "paper" + S.paper : "home");
+  if (!S.results.length) return go("game");
   const right = S.results.filter((r) => r.ok).length; const n = S.results.length;
   const missed = S.results.filter((r) => !r.ok);
   const other = MODES.find((m) => m.id !== S.mode);
@@ -3630,7 +3722,7 @@ function results() {
     <section class="list">${S.results.map((r) => itemHTML(PROB[r.id], r)).join("")}</section>`;
   document.getElementById("replay").onclick = startRound;
   const om = document.getElementById("othermode"); if (om) om.onclick = () => { S.mode = other.id; startRound(); };
-  document.getElementById("retopics").onclick = () => go(S.paper ? "paper" + S.paper : "home");
+  document.getElementById("retopics").onclick = () => go("game");
   const sm = document.getElementById("starmissed");
   if (sm) sm.onclick = () => { missed.forEach((r) => { if (!isStarred(r.id)) S.practice.push(r.id); }); save(); toast(`${missed.length} added to the practice list`); results(); };
   wireItems();
@@ -3640,25 +3732,30 @@ function itemHTML(p, r, label) {
   return `<article class="item" style="border-left-color:${CH_COL[t.ch]}">
       <div class="meta">${label ? `<b class="muted">${label}</b>` : typeChip(p.t)}<span class="row" style="gap:8px">${r ? `<span class="mark ${r.ok ? "ok" : "no"}">${r.ok ? "✓ Correct" : "✗ Missed"}</span>` : ""}
         <button class="btn starbtn" type="button" data-star="${p.id}" aria-pressed="${isStarred(p.id)}" style="padding:5px 10px;font-size:14px">${isStarred(p.id) ? "★ Saved" : "☆ Practise"}</button>
-        <button class="btn" type="button" data-sol="${p.id}" aria-expanded="false" style="padding:5px 10px;font-size:14px">Solution</button></span></div>
+        ${S.teacher ? `<button class="btn" type="button" data-flag="${p.id}" style="padding:5px 10px;font-size:14px">${getFlags()[p.id] ? "⚑ Flagged" : "⚐ Flag"}</button>` : ""}<button class="btn" type="button" data-sol="${p.id}" aria-expanded="false" style="padding:5px 10px;font-size:14px">Solution</button></span></div>
       <div class="qt">${p.q}</div>${p.g ? `<div class="graph" style="max-width:320px">${drawing(p.g)}</div>` : ""}
       <div data-solbox="${p.id}" hidden>${solHTML(p)}</div>
     </article>`;
 }
+function getFlags() { try { return JSON.parse(localStorage.getItem("ntq-flags") || "{}"); } catch (e) { return {}; } }
+function setFlags(f) { try { localStorage.setItem("ntq-flags", JSON.stringify(f)); } catch (e) {} }
 function wireItems(onChange) {
+  view().querySelectorAll("[data-flag]").forEach((b) => b.onclick = () => { const id = b.dataset.flag, f = getFlags(); const note = prompt("Note for this problem (leave blank to clear the flag):", f[id] || ""); if (note === null) return; if (note.trim()) f[id] = note.trim(); else delete f[id]; setFlags(f); b.textContent = f[id] ? "⚑ Flagged" : "⚐ Flag"; });
   view().querySelectorAll("[data-star]").forEach((b) => b.onclick = () => { toggleStar(b.dataset.star); b.setAttribute("aria-pressed", isStarred(b.dataset.star)); b.textContent = isStarred(b.dataset.star) ? "★ Saved" : "☆ Practise"; if (onChange) onChange(); });
   view().querySelectorAll("[data-sol]").forEach((b) => b.onclick = () => { const box = b.closest(".item").querySelector("[data-solbox]"); box.hidden = !box.hidden; b.setAttribute("aria-expanded", !box.hidden); b.textContent = box.hidden ? "Solution" : "Hide"; });
 }
 
 // ================= LIBRARY =================
-function library() {
-  const strands = STRANDS.filter((s) => TYPES.some((t) => t.ch === s.id));
-  if (!strands.some((s) => s.id === S.libStrand)) S.libStrand = strands[0].id;
+function library(nHub) {
+  const n = nHub || S.libPaper || 1; S.libPaper = n;
+  const strands = paperStrands(n);
+  if (!strands.some((s) => s.id === S.libStrand)) { S.libStrand = strands[0].id; S.libTopic = "all"; }
   const st = strands.find((s) => s.id === S.libStrand);
-  const ts = TYPES.filter((t) => t.ch === st.id);
+  const tsOf = (sid) => TYPES.filter((t) => t.ch === sid && !isShaded(t.id, n));
+  const ts = tsOf(st.id);
   if (S.libTopic !== "all" && !ts.some((t) => t.id === S.libTopic)) S.libTopic = "all";
-  const nIn = (sid) => PROBLEMS.filter((p) => TYPE[p.t].ch === sid).length;
-  const tabs = strands.map((s) => `<button class="tab" type="button" role="tab" data-s="${s.id}" aria-selected="${s.id === st.id}" style="--sc:${s.color}"><b>${s.id}</b><span>${plural(TYPES.filter((t) => t.ch === s.id).length, "topic")} · ${plural(nIn(s.id), "problem")}</span></button>`).join("");
+  const nIn = (sid) => tsOf(sid).reduce((a, t) => a + countOf(t.id), 0);
+  const tabs = strands.map((s) => `<button class="tab" type="button" role="tab" data-s="${s.id}" aria-selected="${s.id === st.id}" style="--sc:${s.color}"><b>${s.id}</b><span>${plural(tsOf(s.id).length, "topic")} · ${plural(nIn(s.id), "problem")}</span></button>`).join("");
   const chips = [`<button class="chip" type="button" data-f="all" aria-pressed="${S.libTopic === "all"}">All ${st.id} (${nIn(st.id)})</button>`]
     .concat(groupsOf(ts).map((g) => (g.name ? `<span class="grplabel">${g.name}</span>` : "") + g.ts.map((t) => `<button class="chip" type="button" data-f="${t.id}" aria-pressed="${S.libTopic === t.id}">${t.name} (${countOf(t.id)})</button>`).join(""))).join("");
   let lastGrp = null;
@@ -3669,13 +3766,15 @@ function library() {
       <p class="muted" style="font-size:15px"><b>The giveaway:</b> ${t.clue}</p>
       <div class="list">${ps.map((p, k) => itemHTML(p, null, `Problem ${k + 1}`)).join("")}</div></section>`;
   }).join("");
-  view().innerHTML = `
-    <section style="display:flex;flex-direction:column;gap:6px"><h1>Problem library</h1><p class="muted">Every problem in the game, organised by strand and then by topic. Star the ones the class wants to practise.</p></section>
+  const head = nHub ? hubHead(n, "problems") : `<section style="display:flex;flex-direction:column;gap:6px"><h1>Problem library</h1><p class="muted">Every problem, with full solutions, split by paper and then by strand and topic. Star the ones you want to practise.</p>
+    <div class="chiprow"><b>Paper:</b>${[1, 2].map((v) => `<button class="papchip" type="button" data-lp="${v}" aria-pressed="${n === v}">Paper ${v}</button>`).join("")}</div></section>`;
+  view().innerHTML = `${head}
     <div class="tabs" role="tablist" aria-label="Strand">${tabs}</div>
     <div class="filters" role="group" aria-label="Filter by topic">${chips}</div>
     ${groups}`;
-  view().querySelectorAll("[data-s]").forEach((b) => b.onclick = () => { S.libStrand = b.dataset.s; S.libTopic = "all"; library(); });
-  view().querySelectorAll("[data-f]").forEach((b) => b.onclick = () => { S.libTopic = b.dataset.f; library(); });
+  view().querySelectorAll("[data-s]").forEach((b) => b.onclick = () => { S.libStrand = b.dataset.s; S.libTopic = "all"; library(nHub); });
+  view().querySelectorAll("[data-f]").forEach((b) => b.onclick = () => { S.libTopic = b.dataset.f; library(nHub); });
+  view().querySelectorAll("[data-lp]").forEach((b) => b.onclick = () => { S.libPaper = +b.dataset.lp; library(); });
   wireItems();
 }
 
@@ -3707,14 +3806,17 @@ function practice() {
 }
 
 // ================= routing & keys =================
+function hq() { const h = location.hash.replace("#", ""); const i = h.indexOf("?"); return { name: i < 0 ? h : h.slice(0, i), q: new URLSearchParams(i < 0 ? "" : h.slice(i + 1)) }; }
 function route() {
-  const h = location.hash.replace("#", "") || "home";
+  const h = hq().name || "home";
   const m = h.match(/^paper([12])(?:\/(analysis|notes))?$/);
-  let tabOf = { home: "home", play: S.paper ? "paper" + S.paper : "home", results: S.paper ? "paper" + S.paper : "home", library: "library", practice: "practice" }[h] || "home";
+  let tabOf = { home: "home", game: "game", play: "game", results: "game", library: "library", practice: "practice" }[h] || "home";
   if (m) tabOf = "paper" + m[1];
-  ["home", "paper1", "paper2", "library", "practice"].forEach((k) => { const b = document.getElementById("nav-" + k); if (k === tabOf) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
-  if (m) { const n = +m[1]; (m[2] === "analysis" ? analysis : m[2] === "notes" ? notes : deckBuilder)(n); window.scrollTo(0, 0); return; }
-  ({ home, play, results, library, practice }[h] || home)();
+  ["home", "paper1", "paper2", "library", "game", "practice"].forEach((k) => { const b = document.getElementById("nav-" + k); if (k === tabOf) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+  if (m) { const n = +m[1]; S.paper = n; (m[2] === "analysis" ? analysis : m[2] === "notes" ? notes : library)(n); window.scrollTo(0, 0); return; }
+  if (h === "library") { library(); window.scrollTo(0, 0); return; }
+  ({ home, game, play, results, practice, teacher, print: printSheet }[h] || home)();
+  window.scrollTo(0, 0);
 }
 window.addEventListener("hashchange", route);
 document.getElementById("nav-home").onclick = () => go("home");
@@ -3722,6 +3824,7 @@ document.getElementById("nav-paper1").onclick = () => go("paper1");
 document.getElementById("nav-paper2").onclick = () => go("paper2");
 document.getElementById("nav-library").onclick = () => go("library");
 document.getElementById("nav-practice").onclick = () => go("practice");
+document.getElementById("nav-game").onclick = () => { S.paper = null; go("game"); };
 document.addEventListener("keydown", (e) => {
   if ((location.hash || "") !== "#play" || e.target.closest("input,textarea")) return;
   if (!S.answered && S.mode === "choice" && /^[1-4]$/.test(e.key)) { const b = view().querySelectorAll("[data-pick]")[+e.key - 1]; if (b) b.click(); }
